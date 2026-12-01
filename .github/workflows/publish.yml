@@ -28,6 +28,7 @@ jobs:
       run: |
         pytest
   deploy:
+    if: github.repository == 'simonw/files-to-prompt'
     runs-on: ubuntu-latest
     needs: [test]
     environment: release

@@ -1,6 +1,8 @@
 import os
 import pytest
 import re
+import subprocess
+import sys
 
 from click.testing import CliRunner
 
@@ -235,7 +237,6 @@ def test_mixed_paths_with_options(tmpdir):
 
 
 def test_binary_file_warning(tmpdir):
-    runner = CliRunner(mix_stderr=False)
     with tmpdir.as_cwd():
         os.makedirs("test_dir")
         with open("test_dir/binary_file.bin", "wb") as f:
@@ -243,8 +244,12 @@ def test_binary_file_warning(tmpdir):
         with open("test_dir/text_file.txt", "w") as f:
             f.write("This is a text file")
 
-        result = runner.invoke(cli, ["test_dir"])
-        assert result.exit_code == 0
+        result = subprocess.run(
+            [sys.executable, "-m", "files_to_prompt", "test_dir"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
 
         stdout = result.stdout
         stderr = result.stderr
