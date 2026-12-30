@@ -458,3 +458,33 @@ def test_markdown(tmpdir, option):
             "`````\n"
         )
         assert expected.strip() == actual.strip()
+
+
+@pytest.mark.parametrize("alias", ["same", "link", "hardlink", "missing"])
+def test_output_preserves_inputs(tmp_path, alias):
+    source = tmp_path / "in.txt"
+    source.write_text("исходник", encoding="utf-8")
+    output = tmp_path / "out.txt"
+    if alias == "same":
+        output = source
+    elif alias == "link":
+        output.symlink_to(source)
+    elif alias == "hardlink":
+        os.link(source, output)
+    else:
+        output.write_text("saved", encoding="utf-8")
+        source = tmp_path / "missing"
+    result = CliRunner().invoke(cli, [str(source), "-o", str(output)])
+    assert result.exit_code == 2
+    assert output.read_text(encoding="utf-8") == ("saved" if alias == "missing" else "исходник")
+
+
+def test_skip_output_and_alias_in_tree(tmp_path):
+    (tmp_path / "a.txt").write_text("привет", encoding="utf-8")
+    output = tmp_path / "out.txt"
+    output.touch()
+    os.link(output, tmp_path / "alias.txt")
+    result = CliRunner().invoke(cli, [str(tmp_path), "-o", str(output)])
+    assert result.exit_code == 0
+    text = output.read_text(encoding="utf-8")
+    assert "привет" in text and "out.txt" not in text and "alias.txt" not in text

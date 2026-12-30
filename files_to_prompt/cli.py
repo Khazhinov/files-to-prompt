@@ -118,6 +118,7 @@ def process_path(
     claude_xml,
     markdown,
     line_numbers=False,
+    output_file=None,
 ):
     if os.path.isfile(path):
         try:
@@ -169,6 +170,8 @@ def process_path(
 
             for file in sorted(files):
                 file_path = os.path.join(root, file)
+                if output_file and os.path.exists(file_path) and os.path.samefile(file_path, output_file):
+                    continue
                 try:
                     print_path(
                         writer,
@@ -317,13 +320,15 @@ def cli(
 
     gitignore_rules = []
     writer = click.echo
-    fp = None
-    if output_file:
-        fp = open(output_file, "w", encoding="utf-8")
-        writer = lambda s: print(s, file=fp)
     for path in paths:
         if not os.path.exists(path):
             raise click.BadArgumentUsage(f"Path does not exist: {path}")
+        if output_file and os.path.exists(output_file) and os.path.samefile(path, output_file):
+            raise click.BadArgumentUsage(f"Output is also an input: {path}")
+    if output_file:
+        fp = click.get_current_context().with_resource(open(output_file, "w", encoding="utf-8"))
+        writer = lambda s: print(s, file=fp)
+    for path in paths:
         if not ignore_gitignore:
             gitignore_rules.extend(read_gitignore(os.path.dirname(path)))
         if claude_xml and path == paths[0]:
@@ -340,8 +345,7 @@ def cli(
             claude_xml,
             markdown,
             line_numbers,
+            output_file,
         )
     if claude_xml:
         writer("</documents>")
-    if fp:
-        fp.close()
